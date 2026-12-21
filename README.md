@@ -169,6 +169,8 @@ Live Hyper 2.4 validation used an Octopus MCU temperature sensor with six PWM ou
 
 A second independent Hyper-Chill group controlled two bottom fans connected to a separate RP2040 Z MCU, using that MCU's internal temperature sensor. The bottom group passed 100% and 40% PWM tests while the top group remained at 40%. With its normal 30–50°C curve restored, the bottom group produced approximately 54–56% PWM as the Z MCU cooled through 35°C. The operator confirmed that both bottom fans were spinning. This validates two simultaneous cooling groups on separate MCUs.
 
+Galaxy One validation used a FYSETC Spider MCU and its FAN2 output (PB2) running Kalico v2026.12.00-0 (122c70c8). The controller fans passed a 100% PWM test with physical confirmation from the operator. The restored 30–50°C curve produced approximately 89–90% PWM at 46.4–46.7°C, and the existing Spider temperature display remained available.
+
 See the [Klipper configuration reference](https://www.klipper3d.org/Config_Reference.html) for the underlying PWM, multi-pin and temperature sensor options.
 
 Licensed under GPL-3.0-only. Developed by Hyperdrive Design.
