@@ -17,7 +17,20 @@ The example below runs the fans at 30% at or below 35°C and increases smoothly 
 | 57.5°C | 82.5% |
 | 65°C and above | 100% |
 
-The curve operates continuously while Klipper is ready, including when idle. At startup, Hyper-Chill requests the configured maximum until the first valid reading. Below start_temp the requested speed stays at min_speed; at and above full_speed_temp it stays at max_speed. Klipper provides fan kick-start and PWM handling. Hyper-Chill's default shutdown speed is full permitted PWM. Invalid sensor readings or a missing sensor report trigger a Klipper shutdown.
+The curve operates continuously while Klipper is ready, including when idle. Below start_temp the requested speed stays at min_speed; at and above full_speed_temp it stays at max_speed. Hyper-Chill supplies a full-power startup kick-start before following the temperature curve. Klipper provides PWM handling and kick-starts when stopped fans turn on again. Hyper-Chill's default shutdown speed is full permitted PWM. Invalid sensor readings or a missing sensor report trigger a Klipper shutdown.
+
+### Fan kick-start
+
+When Klipper becomes Ready, Hyper-Chill powers the fans at full permitted PWM for at least the configured kick_start_time. It then resumes the temperature curve as soon as a valid sensor report arrives. For example, a 40% minimum with a 0.5-second kick-start will start the fans at 100% PWM when max_power is 1.00, then reduce the speed to 40% if the temperature calls for the minimum.
+
+```ini
+min_speed: 0.40
+max_speed: 1.00
+max_power: 1.00
+kick_start_time: 0.5
+```
+
+Place these options inside your Hyper-Chill section. A longer kick-start, such as 1.0 second, can help fans that take more time to spin up. Set kick_start_time to 0 to disable the extra full-power pulse; the startup request then uses max_speed until the first valid temperature reading. When min_speed is zero and the fans later turn on again, Klipper's native kick-start also applies. Kick-start may temporarily exceed the normal max_speed limit while remaining within max_power.
 
 ## Requirements
 
@@ -160,7 +173,7 @@ Use your original sensor section name and the name of your Hyper-Chill group. Th
 | `max_speed` | 1.00 | Maximum requested speed, greater than zero and at least min_speed. |
 | `sensor_timeout` | Greater of 10 s and five report intervals | Maximum time without a sensor report before Klipper shuts down. A custom value must exceed the sensor's report interval. |
 | `max_power` | 1.00 | Native fan PWM power limit. Set to 1.00 to allow full PWM at max_speed of 1.00. |
-| `kick_start_time` | 0.10 s | Duration of brief full permitted PWM when starting or substantially increasing fan speed. |
+| `kick_start_time` | 0.10 s | Minimum duration of full permitted PWM at startup. Also used by native fan handling when a stopped fan starts or speed increases substantially. Set to zero to disable the extra pulse. |
 | `shutdown_speed` | 1.00 | PWM requested during MCU shutdown, subject to max_power and hardware behavior. |
 | `cycle_time` | 0.010 s | PWM cycle time. |
 | `hardware_pwm` | False | Use MCU hardware PWM if available. |
@@ -253,7 +266,7 @@ Run the included software tests with Python 3:
 python3 -m unittest discover -s tests -v
 ```
 
-The test suite covers linear interpolation, speed limits, startup, callbacks, invalid temperatures, sensor timeout, configuration validation, read-only fan status alias registration and name collisions, automatic Update Manager registration, backups, repeated installation, included configs, and reload safeguards during prints and updates. The installer was also tested twice against an isolated Linux configuration to verify idempotent installation.
+The test suite covers linear interpolation, speed limits, startup kick-start duration, disabling kick-start, callbacks, invalid temperatures, sensor timeout, configuration validation, read-only fan status alias registration and name collisions, automatic Update Manager registration, backups, repeated installation, included configs, and reload safeguards during prints and updates. The installer was also tested twice against an isolated Linux configuration to verify idempotent installation.
 
 The following groups were tested on live printers. These pin assignments are machine-specific examples:
 

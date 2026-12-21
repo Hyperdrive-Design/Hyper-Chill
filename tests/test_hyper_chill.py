@@ -83,6 +83,27 @@ class HyperChillTests(unittest.TestCase):
         self.assertAlmostEqual(controller.speed_for_temperature(50), .4)
         self.assertEqual(controller.speed_for_temperature(80), .8)
 
+    def test_startup_kickstart_holds_full_power_before_curve(self):
+        _, controller, fan = self.setup_controller(
+            max_speed=.8, kick_start_time=2.)
+        controller.handle_ready()
+        fan.set_speed.assert_called_once_with(value=1., print_time=100.1)
+        controller.reactor.monotonic.return_value = 100.5
+        controller.temperature_callback(100.5, 20.)
+        self.assertEqual(controller.temperature, 20.)
+        self.assertEqual(controller.last_sample, 100.5)
+        self.assertEqual(fan.set_speed.call_count, 1)
+        controller.temperature_callback(101.1, 20.)
+        fan.set_speed.assert_called_with(value=.3, print_time=102.1)
+
+    def test_zero_kickstart_disables_full_power_startup_pulse(self):
+        _, controller, fan = self.setup_controller(
+            max_speed=.8, kick_start_time=0.)
+        controller.handle_ready()
+        fan.set_speed.assert_called_once_with(value=.8, print_time=100.1)
+        controller.temperature_callback(100.1, 20.)
+        fan.set_speed.assert_called_with(value=.3, print_time=101.1)
+
     def test_startup_callback_and_status(self):
         config, controller, fan = self.setup_controller()
         package.fan.Fan.assert_called_once_with(config, default_shutdown_speed=1.)
@@ -154,6 +175,8 @@ class HyperChillTests(unittest.TestCase):
         for invalid in (dict(min_speed=.9, max_speed=.8),
                         dict(full_speed_temp=35.), dict(start_temp=-1.),
                         dict(max_speed=0.), dict(sensor_timeout=float("inf")),
+                        dict(kick_start_time=float("inf")),
+                        dict(kick_start_time=-1.),
                         dict(off_below=.2)):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(ValueError):

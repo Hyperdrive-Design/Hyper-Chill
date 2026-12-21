@@ -30,6 +30,10 @@ class HyperChill:
         off_below = config.getfloat('off_below', 0., minval=0., maxval=1.)
         if off_below != 0.:
             raise config.error('Hyper-Chill requires off_below: 0')
+        self.kick_start_time = config.getfloat('kick_start_time', 0.1,
+                                               minval=0.)
+        if not math.isfinite(self.kick_start_time):
+            raise config.error('Hyper-Chill kick_start_time must be finite')
 
         self.fan = fan.Fan(config, default_shutdown_speed=1.)
         heaters = self.printer.load_object(config, 'heaters')
@@ -47,6 +51,7 @@ class HyperChill:
         self.temperature = 0.
         self.requested_speed = None
         self.last_sample = None
+        self.startup_kick_until = 0.
         self.ready = False
         self.watchdog = self.reactor.register_timer(self.check_sensor)
         self.printer.register_event_handler('klippy:connect',
@@ -89,7 +94,12 @@ class HyperChill:
         self.ready = True
         self.last_sample = now
         print_time = self.fan.get_mcu().estimated_print_time(now) + 0.1
-        self.set_speed(self.max_speed, print_time)
+        # Give every fan a full-power startup pulse, even when the normal
+        # temperature curve is capped below full PWM. Fan handles subsequent
+        # stopped-to-running kick starts through its native request queue.
+        self.startup_kick_until = print_time + self.kick_start_time
+        startup_speed = 1. if self.kick_start_time else self.max_speed
+        self.set_speed(startup_speed, print_time)
         self.reactor.update_timer(self.watchdog, now + self.sensor_timeout)
 
     def handle_shutdown(self):
@@ -106,8 +116,12 @@ class HyperChill:
             return
         self.temperature = temperature
         self.last_sample = self.reactor.monotonic()
-        self.set_speed(self.speed_for_temperature(temperature),
-                       read_time + self.report_delay)
+        speed_time = read_time + self.report_delay
+        # Continue recording sensor readings while the initial pulse runs.
+        # A quick first reading must not shorten the configured kick start.
+        if self.kick_start_time and speed_time < self.startup_kick_until:
+            return
+        self.set_speed(self.speed_for_temperature(temperature), speed_time)
 
     def check_sensor(self, eventtime):
         if not self.ready:
