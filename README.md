@@ -1,0 +1,170 @@
+# Hyper-Chill
+
+**Temperature-controlled electronics cooling for Klipper, by Hyperdrive Design.**
+
+Hyper-Chill automatically increases the speed of one or more controller fans as temperature rises, with configurable speed limits, a linear temperature curve and native Klipper PWM outputs.
+
+## How it works
+
+The example below runs the fans at 30% at or below 35°C and increases smoothly to 100% at 65°C.
+
+| Temperature | Requested speed |
+| --- | ---: |
+| 25°C | 30% |
+| 35°C | 30% |
+| 42.5°C | 47.5% |
+| 50°C | 65% |
+| 57.5°C | 82.5% |
+| 65°C and above | 100% |
+
+The curve operates continuously while Klipper is ready, including when idle. At startup, Hyper-Chill requests the configured maximum until the first valid reading. Klipper provides fan kick-start and PWM handling. Its default shutdown speed is full permitted PWM. Hyper-Chill invokes Klipper shutdown if the sensor stops reporting or returns an invalid temperature.
+
+## Requirements
+
+- A Klipper host with SSH access, Git and a standard Klipper checkout.
+- At least one PWM-capable controller fan output and a supported temperature sensor.
+
+Development targets upstream Klipper's fan and sensor interfaces, with a compatible fan-call signature for older releases such as v0.12.0. Printer-specific forks and physical fans require separate validation.
+
+## Installation
+
+1. Back up your printer configuration. Ensure the printer is idle and cool.
+2. SSH into the Klipper host and run:
+
+   ```bash
+   cd ~
+   git clone https://github.com/Hyperdrive-Design/Hyper-Chill.git
+   cd Hyper-Chill
+   bash install.sh
+   ```
+
+   For a Klipper installation outside the usual checkout, run `bash install.sh /path/to/klipper`. The installer creates a symbolic link inside Klipper's extras directory and refuses to overwrite an existing different file.
+
+3. Open your printer configuration. Comment out the old fan section that owns the same output. If an existing temperature sensor reads the same physical sensor, move its sensor settings into Hyper-Chill and remove the duplicate section. Update any macros referencing the old object name.
+4. Add the following example, changing the pin and sensor settings to suit your hardware.
+
+   ```ini
+   [hyper_chill electronics]
+   pin: PB15
+   sensor_type: temperature_mcu
+   sensor_mcu: mcu
+   min_temp: 0
+   max_temp: 100
+   start_temp: 35
+   full_speed_temp: 65
+   min_speed: 0.30
+   max_speed: 1.00
+   kick_start_time: 0.5
+   ```
+
+   PB15 is an example. Verify your board pinout, fan electrical ratings and appropriate temperature limits. For a host CPU or external thermistor, use the corresponding Klipper sensor configuration.
+
+5. Save and restart Klipper. Confirm it returns to Ready and the fan spins. Observe temperature and speed during an idle-to-warm test before printing.
+
+## Multiple fan pins
+
+Use Klipper's built-in multi-pin feature to send the same requested duty cycle to several fan headers. Define the multi-pin section before the fan section:
+
+```ini
+[multi_pin electronics_fans]
+pins: PB15, PB2
+
+[hyper_chill electronics]
+pin: multi_pin:electronics_fans
+sensor_type: temperature_mcu
+sensor_mcu: mcu
+min_temp: 0
+max_temp: 100
+start_temp: 35
+full_speed_temp: 65
+min_speed: 0.30
+max_speed: 1.00
+kick_start_time: 0.5
+```
+
+Pins may also be MCU-qualified, for example `aux:PA8`, if supported by your configuration. All pins within a group receive the same duty cycle. For independent curves, create uniquely named Hyper-Chill sections with independent fan outputs and sensors.
+
+## Configuration reference
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `pin` | Required | PWM output or `multi_pin:name`. |
+| `sensor_type` | Required | Compatible Klipper temperature sensor type. Additional options depend on sensor type. |
+| `min_temp` | Required | Lowest valid sensor temperature in Celsius. |
+| `max_temp` | Required | Highest valid sensor temperature in Celsius. |
+| `start_temp` | Required | Temperature at which speed begins increasing. Must be within the valid sensor range. |
+| `full_speed_temp` | Required | Temperature at which maximum speed is reached. Must exceed start_temp and be within the valid sensor range. |
+| `min_speed` | 0.30 | Minimum requested fan speed, 0 to 1. |
+| `max_speed` | 1.00 | Maximum requested speed, greater than zero and at least min_speed. |
+| `sensor_timeout` | At least 10 s | Time without a sensor report before Klipper shuts down. Default is the greater of 10 seconds and five sensor report intervals. |
+| `max_power` | 1.00 | Klipper's overall PWM scaling limit. |
+| `kick_start_time` | 0.10 s | Duration of brief full permitted PWM when starting or substantially increasing fan speed. |
+| `shutdown_speed` | 1.00 | PWM requested during MCU shutdown, subject to max_power and hardware behavior. |
+| `cycle_time` | 0.010 s | PWM cycle time. |
+| `hardware_pwm` | False | Use MCU hardware PWM if available. |
+| `off_below` | 0.00 | Must remain zero to preserve the minimum of the curve. |
+
+The native Klipper fan options for tachometer and enable pins are supported. One tachometer measures a single fan. Auxiliary enable wiring can affect shutdown cooling.
+
+Choose a minimum speed that keeps every attached fan spinning reliably. A zero minimum allows the fans to stop below the start temperature. Kick-start and shutdown can temporarily exceed the normal curve cap, up to max_power. Leave max_power at 1.0 if you want the requested speeds to correspond to the steady-state PWM duty cycle.
+
+## Monitoring and tuning
+
+Hyper-Chill registers its temperature sensor with Klipper. The example exposes the object `hyper_chill electronics` with temperature, requested_speed, speed, rpm, start_temp, full_speed_temp, min_speed and max_speed status fields. Moonraker users can query:
+
+```text
+http://PRINTER-IP/printer/objects/query?hyper_chill%20electronics
+```
+
+Klipper macros can wait for its temperature:
+
+```gcode
+TEMPERATURE_WAIT SENSOR="hyper_chill electronics" MAXIMUM=50
+```
+
+To tune the fan, edit start_temp, full_speed_temp, min_speed and max_speed in your configuration and restart Klipper while idle. Choose a sensor representative of the components you are cooling. An MCU internal temperature measures the MCU itself and may differ from driver or enclosure temperatures.
+
+## Verification checklist
+
+- Confirm every fan spins at startup.
+- With the board cool, confirm fans maintain the chosen minimum without stalling.
+- Observe an ordinary warm-up and verify the requested speed increases, reaching its cap when applicable. Restore your usual settings if you temporarily lower a curve temperature for testing.
+- Verify that fans continue cooling after a print ends as needed.
+- Check the Klipper log for configuration or sensor errors.
+- Confirm the shutdown behavior of your board in a controlled idle test.
+
+## Update
+
+When the printer is idle:
+
+```bash
+cd ~/Hyper-Chill
+git pull --ff-only
+```
+
+Restart Klipper to load the updated extension.
+
+## Uninstall
+
+1. While idle, remove the Hyper-Chill configuration and restore your previous fan and temperature sensor sections.
+2. Remove the symbolic link made by the installer, adjusting the Klipper path if necessary.
+
+   ```bash
+   rm ~/klipper/klippy/extras/hyper_chill.py
+   ```
+
+3. Restart Klipper and verify the original fans and sensors.
+
+## Development and validation
+
+Run the included software tests with Python 3:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Tests cover linear interpolation, speed limits, startup, callbacks, invalid temperatures, sensor timeout and configuration validation. This initial development version has software-level validation and awaits physical printer testing.
+
+See the [Klipper configuration reference](https://www.klipper3d.org/Config_Reference.html) for the underlying PWM, multi-pin and temperature sensor options.
+
+Licensed under GPL-3.0-only. Developed by Hyperdrive Design.
