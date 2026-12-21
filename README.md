@@ -2,7 +2,7 @@
 
 **Temperature-controlled electronics cooling for Klipper, by Hyperdrive Design.**
 
-Hyper-Chill automatically increases the speed of one or more controller fans as temperature rises, with configurable speed limits, a linear temperature curve and native Klipper PWM outputs.
+Hyper-Chill automatically increases the speed of one or more controller fans as temperature rises. It supports configurable linear fan curves, multiple PWM pins, independent cooling groups, MCU and Raspberry Pi temperature sensors, live fan speed display in Mainsail, and automatic Moonraker Update Manager registration.
 
 ## How it works
 
@@ -17,14 +17,15 @@ The example below runs the fans at 30% at or below 35°C and increases smoothly 
 | 57.5°C | 82.5% |
 | 65°C and above | 100% |
 
-The curve operates continuously while Klipper is ready, including when idle. At startup, Hyper-Chill requests the configured maximum until the first valid reading. Klipper provides fan kick-start and PWM handling. Its default shutdown speed is full permitted PWM. Hyper-Chill invokes Klipper shutdown if the sensor stops reporting or returns an invalid temperature.
+The curve operates continuously while Klipper is ready, including when idle. At startup, Hyper-Chill requests the configured maximum until the first valid reading. Below start_temp the requested speed stays at min_speed; at and above full_speed_temp it stays at max_speed. Klipper provides fan kick-start and PWM handling. Hyper-Chill's default shutdown speed is full permitted PWM. Invalid sensor readings or a missing sensor report trigger a Klipper shutdown.
 
 ## Requirements
 
-- A Klipper host with SSH access, Git and a standard Klipper checkout.
+- A Klipper or Kalico host with SSH access, Git, Python 3.8 or newer for the installer, and a standard Klipper checkout.
 - At least one PWM-capable controller fan output and a supported temperature sensor.
+- Moonraker for Mainsail's live fan display and Update Manager integration.
 
-Development targets upstream Klipper's fan and sensor interfaces, with a compatible fan-call signature for older releases such as v0.12.0. A Hyper 2.4 running Kalico v2026.12.00-1 (d13618c6) has also passed live configuration and PWM telemetry tests.
+Development targets upstream Klipper's fan and sensor interfaces, including the fan-call signature used by Klipper v0.12.0. Live printer tests have passed on Kalico v2026.12.00-0 (122c70c8) and v2026.12.00-1 (d13618c6). Other firmware versions and hardware combinations may require validation.
 
 ## Installation
 
@@ -38,13 +39,13 @@ Development targets upstream Klipper's fan and sensor interfaces, with a compati
    bash install.sh
    ```
 
-   The installer creates a symbolic link inside Klipper's extras directory, refuses to overwrite an existing different file, and automatically registers Hyper-Chill with the Moonraker Update Manager. It backs up the Moonraker configuration before adding the updater. Repeat installations preserve existing updater entries.
+   The installer links Hyper-Chill into Klipper's extras directory and preserves existing unrelated files. On an official Hyper-Chill Git checkout with a Moonraker configuration present, it registers the GitHub updater automatically, backing up the Moonraker configuration before the change. Repeat installations recognize the existing link and any existing updater section, including sections in active configuration includes. An installation without Moonraker still supports Klipper fan control.
 
    For a Klipper installation outside the usual checkout, run `bash install.sh /path/to/klipper`. For a custom Moonraker configuration, pass its path as the second argument, for example `bash install.sh /path/to/klipper /path/to/moonraker.conf`.
 
-   The installer looks for Moonraker's config in `~/printer_data/config/`, `~/klipper_config/` and the home directory. On standard installations it attempts to reload Moonraker through its local API when idle. For a custom instance, specify `HYPER_CHILL_MOONRAKER_URL=http://127.0.0.1:PORT` when running the script, or restart the appropriate Moonraker instance yourself.
+   The installer searches for `moonraker.conf` in `~/printer_data/config/`, `~/klipper_config/` and the home directory, in that order. On standard installations it attempts to reload Moonraker through its local API when there is no active print or update. For a custom instance, specify `HYPER_CHILL_MOONRAKER_URL=http://127.0.0.1:PORT` when running the script, replacing PORT with the correct port. If automatic reload is unavailable or the printer is busy, the installer saves the entry and displays a message to restart Moonraker when idle.
 
-3. Open your printer configuration. Comment out the old fan section that owns the same output. If an existing temperature sensor reads the same physical sensor, move its sensor settings into Hyper-Chill and remove the duplicate section. Update any macros referencing the old object name.
+3. Open your printer configuration. Comment out the old electronics fan sections that own the same outputs and any delayed G-code or macros that control those fans. Leave unrelated part-cooling and hotend fans configured normally. If an existing temperature sensor reads the same physical sensor, move its sensor settings into Hyper-Chill and remove the duplicate section, or preserve its display using the example below. Update any macros referencing the old objects.
 4. Add the following example, changing the pin and sensor settings to suit your hardware.
 
    ```ini
@@ -64,6 +65,7 @@ Development targets upstream Klipper's fan and sensor interfaces, with a compati
    PB15 is an example. Verify your board pinout, fan electrical ratings and appropriate temperature limits. For a host CPU or external thermistor, use the corresponding Klipper sensor configuration.
 
 5. Save and restart Klipper. Confirm it returns to Ready and the fan spins. Observe temperature and speed during an idle-to-warm test before printing.
+6. Open the Mainsail Dashboard and locate the Hyper-Chill group in Miscellaneous to monitor its speed. Under Machine → Update Manager, verify that Hyper-Chill appears as an updateable component.
 
 ## Multiple fan pins
 
@@ -86,7 +88,63 @@ max_speed: 1.00
 kick_start_time: 0.5
 ```
 
-Pins may also be MCU-qualified, for example `aux:PA8`, if supported by your configuration. All pins within a group receive the same duty cycle. For independent curves, create uniquely named Hyper-Chill sections with independent fan outputs and sensors.
+Pins may also be MCU-qualified, for example `aux:PA8`, if supported by your configuration. All pins within a group share the same fan speed. For independently controlled groups, create uniquely named Hyper-Chill sections with independent PWM outputs and temperature sensors.
+
+### Independent cooling group on a second MCU
+
+For example, a printer with a separate MCU named Z can add this group alongside a main-board cooling group:
+
+```ini
+[multi_pin bottom_fans]
+pins: Z:gpio17, Z:gpio18
+
+[hyper_chill bottom_fans]
+pin: multi_pin:bottom_fans
+sensor_type: temperature_mcu
+sensor_mcu: Z
+min_temp: 0
+max_temp: 100
+start_temp: 30
+full_speed_temp: 50
+min_speed: 0.40
+max_speed: 1.00
+kick_start_time: 0.5
+```
+
+The MCU name and pins must match your hardware. Each group has its own temperature curve, speed limits and Mainsail status entry.
+
+### Raspberry Pi temperature
+
+Use the host's temperature to control a cooling group by specifying `sensor_type: temperature_host`. For example:
+
+```ini
+[hyper_chill electronics]
+pin: PB15
+sensor_type: temperature_host
+min_temp: 10
+max_temp: 100
+start_temp: 30
+full_speed_temp: 50
+min_speed: 0.50
+max_speed: 1.00
+max_power: 1.00
+```
+
+### Preserve an existing temperature display
+
+If you already have a temperature sensor displayed in Mainsail, Hyper-Chill can take over the physical sensor while a virtual temperature sensor retains the original display and object name. On firmware supporting Klipper's `temperature_combined` sensor type, replace the previous temperature sensor section with an alias such as:
+
+```ini
+[temperature_sensor board_mcu]
+sensor_type: temperature_combined
+sensor_list: hyper_chill electronics
+combination_method: max
+maximum_deviation: 1
+min_temp: 0
+max_temp: 100
+```
+
+Use your original sensor section name and the name of your Hyper-Chill group. The sensor and temperature safety limits controlling the fans remain in the Hyper-Chill section. The example's virtual sensor allows a 0°C placeholder while the physical sensor initializes.
 
 ## Configuration reference
 
@@ -94,32 +152,36 @@ Pins may also be MCU-qualified, for example `aux:PA8`, if supported by your conf
 | --- | --- | --- |
 | `pin` | Required | PWM output or `multi_pin:name`. |
 | `sensor_type` | Required | Compatible Klipper temperature sensor type. Additional options depend on sensor type. |
-| `min_temp` | Required | Lowest valid sensor temperature in Celsius. |
-| `max_temp` | Required | Highest valid sensor temperature in Celsius. |
-| `start_temp` | Required | Temperature at which speed begins increasing. Must be within the valid sensor range. |
+| `min_temp` | Required | Lowest valid sensor temperature in Celsius, at least -273.15. |
+| `max_temp` | Required | Highest valid sensor temperature in Celsius, greater than min_temp. |
+| `start_temp` | Required | Temperature at which speed begins increasing. Must be at least min_temp and below max_temp. |
 | `full_speed_temp` | Required | Temperature at which maximum speed is reached. Must exceed start_temp and be within the valid sensor range. |
 | `min_speed` | 0.30 | Minimum requested fan speed, 0 to 1. |
 | `max_speed` | 1.00 | Maximum requested speed, greater than zero and at least min_speed. |
-| `sensor_timeout` | At least 10 s | Time without a sensor report before Klipper shuts down. Default is the greater of 10 seconds and five sensor report intervals. |
-| `max_power` | 1.00 | Klipper's overall PWM scaling limit. |
+| `sensor_timeout` | Greater of 10 s and five report intervals | Maximum time without a sensor report before Klipper shuts down. A custom value must exceed the sensor's report interval. |
+| `max_power` | 1.00 | Native fan PWM power limit. Set to 1.00 to allow full PWM at max_speed of 1.00. |
 | `kick_start_time` | 0.10 s | Duration of brief full permitted PWM when starting or substantially increasing fan speed. |
 | `shutdown_speed` | 1.00 | PWM requested during MCU shutdown, subject to max_power and hardware behavior. |
 | `cycle_time` | 0.010 s | PWM cycle time. |
 | `hardware_pwm` | False | Use MCU hardware PWM if available. |
 | `off_below` | 0.00 | Must remain zero to preserve the minimum of the curve. |
+| `tachometer_pin` | None | Optional fan tachometer input. |
+| `tachometer_ppr` | 2 | Tachometer pulses per revolution when enabled. |
+| `tachometer_poll_interval` | 0.0015 s | Tachometer input polling interval. |
+| `enable_pin` | None | Optional auxiliary fan enable output. |
 
 The native Klipper fan options for tachometer and enable pins are supported. One tachometer measures a single fan. Auxiliary enable wiring can affect shutdown cooling.
 
-Choose a minimum speed that keeps every attached fan spinning reliably. A zero minimum allows the fans to stop below the start temperature. Kick-start and shutdown can temporarily exceed the normal curve cap, up to max_power. Leave max_power at 1.0 if you want the requested speeds to correspond to the steady-state PWM duty cycle.
+Choose a minimum speed that keeps every attached fan spinning reliably. A zero minimum allows the fans to stop below the start temperature. Kick-start and shutdown can temporarily exceed the normal curve cap, up to max_power. Set max_power to 1.0 and leave any firmware-specific minimum PWM scaling at its default to make the requested speeds correspond to the steady-state PWM duty cycle.
 
 ## Monitoring and tuning
 
-Each Hyper-Chill cooling group appears as a read-only fan in the Mainsail Miscellaneous panel. For example, `[hyper_chill electronics]` also exposes `controller_fan hyper_chill_electronics`, which displays the group's current PWM speed as a percentage. The same fan status is available to other Klipper frontends. Every output in a multi-pin group shares its displayed speed, and RPM is reported when a tachometer is configured.
+Each Hyper-Chill cooling group appears as a read-only fan in the Mainsail Dashboard's Miscellaneous panel. For example, `[hyper_chill electronics]` also exposes `controller_fan hyper_chill_electronics` as **Hyper Chill Electronics**. The percentage uses the native fan class's live speed field and updates automatically. Every output in a multi-pin group shares its displayed speed, and RPM is reported when a tachometer is configured. If the generated status object name already exists, Hyper-Chill appends a numeric suffix to avoid replacing the existing object.
 
-Hyper-Chill registers its temperature sensor with Klipper. The example exposes the object `hyper_chill electronics` with temperature, requested_speed, speed, rpm, start_temp, full_speed_temp, min_speed and max_speed status fields. Moonraker users can query:
+Hyper-Chill registers its temperature sensor with Klipper. The example exposes the object `hyper_chill electronics` with temperature, requested_speed, speed, rpm, start_temp, full_speed_temp, min_speed and max_speed status fields. Kalico also reports native fan power and value fields. The requested_speed is the calculated curve output; the speed field is the native fan status, which may reflect PWM scaling or kick-start behavior. Moonraker users can query both the cooling group and its Mainsail status alias:
 
 ```text
-http://PRINTER-IP/printer/objects/query?hyper_chill%20electronics
+http://PRINTER-IP/printer/objects/query?hyper_chill%20electronics&controller_fan%20hyper_chill_electronics
 ```
 
 Klipper macros can wait for its temperature:
@@ -143,7 +205,7 @@ To tune the fan, edit start_temp, full_speed_temp, min_speed and max_speed in yo
 
 ### Mainsail or Fluidd Update Manager
 
-The installer automatically creates this entry in Moonraker. Existing installations can run `bash install.sh` again after pulling the latest checkout. If you prefer to configure Update Manager manually, add the following section to `moonraker.conf`:
+The installer automatically creates this entry in Moonraker. Existing installations can run `bash install.sh` again after pulling the latest checkout. If you prefer to configure Update Manager manually, add the following section to `moonraker.conf`, and add a base `[update_manager]` section if it is absent:
 
 ```ini
 [update_manager Hyper-Chill]
@@ -156,7 +218,7 @@ is_system_service: False
 managed_services: klipper
 ```
 
-If you cloned Hyper-Chill into another directory, adjust the path to match its checkout. Restart Moonraker and open the Update Manager. Hyper-Chill will appear as a separate GitHub-managed extension. Refresh updates and select Hyper-Chill when a new version is available. Perform the update while the printer is idle because Moonraker restarts the Klipper service to load the updated extension.
+If you cloned Hyper-Chill into another directory, adjust the path to match its checkout. Restart Moonraker if the installer did not reload it, then open **Machine → Update Manager** in Mainsail. Hyper-Chill appears as a separate GitHub-managed extension. Refresh updates and select Hyper-Chill when a new version is available. The dev channel follows the repository's main branch. Perform the update while the printer is idle because Moonraker restarts Klipper to load the updated extension.
 
 ### Manual update
 
@@ -167,11 +229,11 @@ cd ~/Hyper-Chill
 git pull --ff-only
 ```
 
-Restart Klipper to load the updated extension.
+Restart Klipper to load the updated extension. Adjust the checkout path if you cloned into a different directory.
 
 ## Uninstall
 
-1. While idle, remove the Hyper-Chill configuration and restore your previous fan and temperature sensor sections.
+1. While idle, remove each Hyper-Chill section, associated virtual temperature aliases, and any multi-pin sections that are no longer used. Restore your previous fan, sensor, and fan-control macro sections.
 2. Remove the symbolic link made by the installer, adjusting the Klipper path if necessary.
 
    ```bash
@@ -189,7 +251,16 @@ Run the included software tests with Python 3:
 python3 -m unittest discover -s tests -v
 ```
 
-Tests cover linear interpolation, speed limits, startup, callbacks, invalid temperatures, sensor timeout and configuration validation.
+The test suite covers linear interpolation, speed limits, startup, callbacks, invalid temperatures, sensor timeout, configuration validation, read-only fan status alias registration and name collisions, automatic Update Manager registration, backups, repeated installation, included configs, and reload safeguards during prints and updates. The installer was also tested twice against an isolated Linux configuration to verify idempotent installation.
+
+The following groups were tested on live printers. These pin assignments are machine-specific examples:
+
+| Printer | Temperature source | Outputs | Tested normal curve |
+| --- | --- | --- | --- |
+| Hyper 2.4 (top) | Octopus MCU | PA8, PE5, PD12, PD13, PD14, PD15 | 40–100% at 30–50°C |
+| Hyper 2.4 (bottom) | RP2040 Z MCU | Z:gpio17, Z:gpio18 | 40–100% at 30–50°C |
+| Galaxy One | FYSETC Spider MCU | PB2 (FAN2) | 40–100% at 30–50°C |
+| Galaxy Spark | Raspberry Pi host temperature | PB7, PB3, PF7 | 50–100% at 30–50°C |
 
 Live Hyper 2.4 validation used an Octopus MCU temperature sensor with six PWM outputs grouped through Klipper multi_pin. At approximately 25°C, temporary test curves produced the expected intermediate output (70–71%) and maximum output (100%). The normal cooling curve was restored and reported its 40% minimum, with the operator observing that the top fans were running. The printer returned to Ready after each configuration restart. PWM telemetry verifies the commanded output; actual RPM remains unmeasured.
 
@@ -199,6 +270,8 @@ Galaxy One validation used a FYSETC Spider MCU and its FAN2 output (PB2) running
 
 Galaxy Spark validation used the Raspberry Pi host temperature (`temperature_host`) to control three grouped controller fan outputs (PB7, PB3 and PF7) on a Leviathan board. The former 50% PWM power cap was raised to 100%, which the operator physically confirmed. With a 50–100% normal curve between 30°C and 50°C, the group tracked changes in the Pi temperature and requested about 63–67% PWM at 35–37°C.
 
-See the [Klipper configuration reference](https://www.klipper3d.org/Config_Reference.html) for the underlying PWM, multi-pin and temperature sensor options.
+Mainsail's Miscellaneous panel was visually verified on the Galaxy One and Galaxy Spark, with displayed speeds matching the respective Hyper-Chill status values. Moonraker Update Manager registration and updates were verified using the live printer APIs. Fan PWM telemetry and operator observations establish the tested behavior; measured fan RPM and long-duration cooling performance depend on the hardware and remain unmeasured on these printers.
+
+See the [Klipper configuration reference](https://www.klipper3d.org/Config_Reference.html) for the native PWM, multi-pin and temperature sensor options and the [Moonraker update manager reference](https://moonraker.readthedocs.io/en/stable/configuration/#update_manager) for updater options.
 
 Licensed under GPL-3.0-only. Developed by Hyperdrive Design.
