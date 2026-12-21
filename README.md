@@ -38,7 +38,11 @@ Development targets upstream Klipper's fan and sensor interfaces, with a compati
    bash install.sh
    ```
 
-   For a Klipper installation outside the usual checkout, run `bash install.sh /path/to/klipper`. The installer creates a symbolic link inside Klipper's extras directory and refuses to overwrite an existing different file.
+   The installer creates a symbolic link inside Klipper's extras directory, refuses to overwrite an existing different file, and automatically registers Hyper-Chill with the Moonraker Update Manager. It backs up the Moonraker configuration before adding the updater. Repeat installations preserve existing updater entries.
+
+   For a Klipper installation outside the usual checkout, run `bash install.sh /path/to/klipper`. For a custom Moonraker configuration, pass its path as the second argument, for example `bash install.sh /path/to/klipper /path/to/moonraker.conf`.
+
+   The installer looks for Moonraker's config in `~/printer_data/config/`, `~/klipper_config/` and the home directory. On standard installations it attempts to reload Moonraker through its local API when idle. For a custom instance, specify `HYPER_CHILL_MOONRAKER_URL=http://127.0.0.1:PORT` when running the script, or restart the appropriate Moonraker instance yourself.
 
 3. Open your printer configuration. Comment out the old fan section that owns the same output. If an existing temperature sensor reads the same physical sensor, move its sensor settings into Hyper-Chill and remove the duplicate section. Update any macros referencing the old object name.
 4. Add the following example, changing the pin and sensor settings to suit your hardware.
@@ -137,7 +141,7 @@ To tune the fan, edit start_temp, full_speed_temp, min_speed and max_speed in yo
 
 ### Mainsail or Fluidd Update Manager
 
-Add the following section to `moonraker.conf` after installing Hyper-Chill:
+The installer automatically creates this entry in Moonraker. Existing installations can run `bash install.sh` again after pulling the latest checkout. If you prefer to configure Update Manager manually, add the following section to `moonraker.conf`:
 
 ```ini
 [update_manager Hyper-Chill]
@@ -172,7 +176,8 @@ Restart Klipper to load the updated extension.
    rm ~/klipper/klippy/extras/hyper_chill.py
    ```
 
-3. Restart Klipper and verify the original fans and sensors.
+3. Remove the Hyper-Chill Update Manager section from `moonraker.conf` and restart Moonraker.
+4. Restart Klipper and verify the original fans and sensors.
 
 ## Development and validation
 
