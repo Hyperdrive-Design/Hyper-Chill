@@ -171,6 +171,8 @@ A second independent Hyper-Chill group controlled two bottom fans connected to a
 
 Galaxy One validation used a FYSETC Spider MCU and its FAN2 output (PB2) running Kalico v2026.12.00-0 (122c70c8). The controller fans passed a 100% PWM test with physical confirmation from the operator. The restored 30–50°C curve produced approximately 89–90% PWM at 46.4–46.7°C, and the existing Spider temperature display remained available.
 
+Galaxy Spark validation used the Raspberry Pi host temperature (`temperature_host`) to control three grouped controller fan outputs (PB7, PB3 and PF7) on a Leviathan board. The former 50% PWM power cap was raised to 100%, which the operator physically confirmed. With a 50–100% normal curve between 30°C and 50°C, the group tracked changes in the Pi temperature and requested about 63–67% PWM at 35–37°C.
+
 See the [Klipper configuration reference](https://www.klipper3d.org/Config_Reference.html) for the underlying PWM, multi-pin and temperature sensor options.
 
 Licensed under GPL-3.0-only. Developed by Hyperdrive Design.
