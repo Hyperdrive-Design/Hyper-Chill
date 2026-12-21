@@ -24,7 +24,7 @@ The curve operates continuously while Klipper is ready, including when idle. At 
 - A Klipper host with SSH access, Git and a standard Klipper checkout.
 - At least one PWM-capable controller fan output and a supported temperature sensor.
 
-Development targets upstream Klipper's fan and sensor interfaces, with a compatible fan-call signature for older releases such as v0.12.0. Printer-specific forks and physical fans require separate validation.
+Development targets upstream Klipper's fan and sensor interfaces, with a compatible fan-call signature for older releases such as v0.12.0. A Hyper 2.4 running Kalico v2026.12.00-1 (d13618c6) has also passed live configuration and PWM telemetry tests.
 
 ## Installation
 
@@ -163,7 +163,9 @@ Run the included software tests with Python 3:
 python3 -m unittest discover -s tests -v
 ```
 
-Tests cover linear interpolation, speed limits, startup, callbacks, invalid temperatures, sensor timeout and configuration validation. This initial development version has software-level validation and awaits physical printer testing.
+Tests cover linear interpolation, speed limits, startup, callbacks, invalid temperatures, sensor timeout and configuration validation.
+
+Live Hyper 2.4 validation used an Octopus MCU temperature sensor with six PWM outputs grouped through Klipper multi_pin. At approximately 25°C, temporary test curves produced the expected intermediate output (70–71%) and maximum output (100%). The normal cooling curve was restored and reported its 40% minimum. The printer returned to Ready after each configuration restart. These readings are controller PWM telemetry; actual fan rotation requires physical observation or tachometer feedback.
 
 See the [Klipper configuration reference](https://www.klipper3d.org/Config_Reference.html) for the underlying PWM, multi-pin and temperature sensor options.
 
