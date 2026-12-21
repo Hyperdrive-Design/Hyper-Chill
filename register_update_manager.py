@@ -101,9 +101,13 @@ def reload_moonraker(config):
         return
     base = base or "http://127.0.0.1:7125"
     try:
-        updaters = api(base, "/machine/update/status")["version_info"]
+        update_status = api(base, "/machine/update/status")
+        updaters = update_status["version_info"]
         if any(name.lower() == "hyper-chill" for name in updaters):
             print("Hyper-Chill is available in Update Manager.")
+            return
+        if update_status.get("busy"):
+            print("An update is in progress. Restart Moonraker after it finishes.")
             return
     except (OSError, ValueError, KeyError):
         # A host without the update manager enabled may not expose this endpoint.
