@@ -165,7 +165,7 @@ python3 -m unittest discover -s tests -v
 
 Tests cover linear interpolation, speed limits, startup, callbacks, invalid temperatures, sensor timeout and configuration validation.
 
-Live Hyper 2.4 validation used an Octopus MCU temperature sensor with six PWM outputs grouped through Klipper multi_pin. At approximately 25°C, temporary test curves produced the expected intermediate output (70–71%) and maximum output (100%). The normal cooling curve was restored and reported its 40% minimum. The printer returned to Ready after each configuration restart. These readings are controller PWM telemetry; actual fan rotation requires physical observation or tachometer feedback.
+Live Hyper 2.4 validation used an Octopus MCU temperature sensor with six PWM outputs grouped through Klipper multi_pin. At approximately 25°C, temporary test curves produced the expected intermediate output (70–71%) and maximum output (100%). The normal cooling curve was restored and reported its 40% minimum, with the operator observing that the top fans were running. The printer returned to Ready after each configuration restart. PWM telemetry verifies the commanded output; actual RPM remains unmeasured.
 
 See the [Klipper configuration reference](https://www.klipper3d.org/Config_Reference.html) for the underlying PWM, multi-pin and temperature sensor options.
 
