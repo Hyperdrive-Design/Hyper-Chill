@@ -2,7 +2,7 @@
 
 **Temperature-controlled electronics cooling for Klipper, by Hyperdrive Design.**
 
-Hyper-Chill automatically increases the speed of one or more controller fans as temperature rises. It supports configurable linear fan curves, multiple PWM pins, independent cooling groups, MCU and Raspberry Pi temperature sensors, live fan speed display in Mainsail, and automatic Moonraker Update Manager registration.
+Hyper-Chill automatically increases the speed of one or more controller fans as temperature rises. It supports configurable linear fan curves, multiple PWM pins, independent cooling groups, MCU and Raspberry Pi temperature sensors, live fan speed display in Mainsail and KlipperScreen, and automatic Moonraker Update Manager registration.
 
 ## How it works
 
@@ -176,7 +176,7 @@ Choose a minimum speed that keeps every attached fan spinning reliably. A zero m
 
 ## Monitoring and tuning
 
-Each Hyper-Chill cooling group appears as a read-only fan in the Mainsail Dashboard's Miscellaneous panel. For example, `[hyper_chill electronics]` also exposes `controller_fan hyper_chill_electronics` as **Hyper Chill Electronics**. The percentage uses the native fan class's live speed field and updates automatically. Every output in a multi-pin group shares its displayed speed, and RPM is reported when a tachometer is configured. If the generated status object name already exists, Hyper-Chill appends a numeric suffix to avoid replacing the existing object.
+Each Hyper-Chill cooling group appears as a read-only fan in the Mainsail Dashboard's Miscellaneous panel and the KlipperScreen **Fan** panel. For example, `[hyper_chill electronics]` also exposes `controller_fan hyper_chill_electronics` as a virtual fan entry. The percentage uses the native fan class's live speed field and updates automatically. KlipperScreen discovers the virtual fan through Klipper's reported configuration, without an additional physical fan configuration. Every output in a multi-pin group shares its displayed speed, and RPM is reported by the status object when a tachometer is configured. If the generated status object name already exists, Hyper-Chill appends a numeric suffix to avoid replacing the existing object.
 
 Hyper-Chill registers its temperature sensor with Klipper. The example exposes the object `hyper_chill electronics` with temperature, requested_speed, speed, rpm, start_temp, full_speed_temp, min_speed and max_speed status fields. Kalico also reports native fan power and value fields. The requested_speed is the calculated curve output; the speed field is the native fan status, which may reflect PWM scaling or kick-start behavior. Moonraker users can query both the cooling group and its Mainsail status alias:
 

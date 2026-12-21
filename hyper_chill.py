@@ -56,8 +56,8 @@ class HyperChill:
                                             self.handle_shutdown)
 
     def register_fan_status(self):
-        # Mainsail and Fluidd discover standard controller_fan status objects.
-        # The alias reads the same Fan instance without creating a PWM output.
+        # Standard controller_fan names expose the same read-only fan status.
+        # KlipperScreen additionally discovers fans through configfile.config.
         group = '_'.join(self.name.split()[1:])
         base = 'controller_fan hyper_chill_' + group
         name = base
@@ -66,6 +66,11 @@ class HyperChill:
             name = '%s_%d' % (base, suffix)
             suffix += 1
         self.printer.add_object(name, self.fan)
+        # Configuration validation is complete at klippy:connect. Publish an
+        # empty virtual section in the status snapshot, not the actual config.
+        # Omitting max_power avoids a second speed scaling in KlipperScreen.
+        configfile = self.printer.lookup_object('configfile')
+        configfile.status_raw_config[name] = {}
 
     def speed_for_temperature(self, temperature):
         fraction = (temperature - self.start_temp) / (

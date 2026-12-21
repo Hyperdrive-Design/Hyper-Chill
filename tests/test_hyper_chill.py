@@ -23,7 +23,11 @@ class Config:
     def __init__(self, settings):
         self.settings = settings
         self.printer = Mock()
-        self.printer.lookup_object.return_value = None
+        self.configfile = Mock()
+        self.configfile.status_raw_config = {}
+        self.printer.lookup_object.side_effect = (
+            lambda name, default=None: self.configfile if name == 'configfile'
+            else default)
         self.printer.get_reactor.return_value.monotonic.return_value = 100.
         self.printer.get_reactor.return_value.NEVER = float("inf")
         self.sensor = Mock()
@@ -103,16 +107,21 @@ class HyperChillTests(unittest.TestCase):
         controller.register_fan_status()
         config.printer.add_object.assert_called_once_with(
             'controller_fan hyper_chill_electronics', fan)
+        self.assertEqual(
+            config.configfile.status_raw_config,
+            {'controller_fan hyper_chill_electronics': {}})
         fan.set_speed.assert_not_called()
         self.assertEqual(fan.get_status(101.)['speed'],
                          controller.get_status(101.)['speed'])
 
     def test_mainsail_alias_does_not_replace_existing_object(self):
         config, controller, fan = self.setup_controller()
-        config.printer.lookup_object.side_effect = [Mock(), None]
+        config.printer.lookup_object.side_effect = [Mock(), None, config.configfile]
         controller.register_fan_status()
         config.printer.add_object.assert_called_once_with(
             'controller_fan hyper_chill_electronics_2', fan)
+        self.assertIn('controller_fan hyper_chill_electronics_2',
+                      config.configfile.status_raw_config)
 
     def test_watchdog_uses_latest_sample(self):
         config, controller, _ = self.setup_controller()
