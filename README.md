@@ -65,7 +65,7 @@ Development targets upstream Klipper's fan and sensor interfaces, including the 
    PB15 is an example. Verify your board pinout, fan electrical ratings and appropriate temperature limits. For a host CPU or external thermistor, use the corresponding Klipper sensor configuration.
 
 5. Save and restart Klipper. Confirm it returns to Ready and the fan spins. Observe temperature and speed during an idle-to-warm test before printing.
-6. Open the Mainsail Dashboard and locate the Hyper-Chill group in Miscellaneous to monitor its speed. Under Machine → Update Manager, verify that Hyper-Chill appears as an updateable component.
+6. Open the Mainsail Dashboard and locate the Hyper-Chill group in Miscellaneous to monitor its speed. In KlipperScreen, open the Fan panel. Under Mainsail's Machine → Update Manager, verify that Hyper-Chill appears as an updateable component.
 
 ## Multiple fan pins
 
@@ -178,6 +178,8 @@ Choose a minimum speed that keeps every attached fan spinning reliably. A zero m
 
 Each Hyper-Chill cooling group appears as a read-only fan in the Mainsail Dashboard's Miscellaneous panel and the KlipperScreen **Fan** panel. For example, `[hyper_chill electronics]` also exposes `controller_fan hyper_chill_electronics` as a virtual fan entry. The percentage uses the native fan class's live speed field and updates automatically. KlipperScreen discovers the virtual fan through Klipper's reported configuration, without an additional physical fan configuration. Every output in a multi-pin group shares its displayed speed, and RPM is reported by the status object when a tachometer is configured. If the generated status object name already exists, Hyper-Chill appends a numeric suffix to avoid replacing the existing object.
 
+If KlipperScreen reconnects before Klipper finishes loading the virtual fan entries, restart KlipperScreen after Klipper returns to Ready, then reopen the Fan panel. On a standard systemd installation, the touchscreen service can be restarted through SSH with `sudo systemctl restart KlipperScreen`.
+
 Hyper-Chill registers its temperature sensor with Klipper. The example exposes the object `hyper_chill electronics` with temperature, requested_speed, speed, rpm, start_temp, full_speed_temp, min_speed and max_speed status fields. Kalico also reports native fan power and value fields. The requested_speed is the calculated curve output; the speed field is the native fan status, which may reflect PWM scaling or kick-start behavior. Moonraker users can query both the cooling group and its Mainsail status alias:
 
 ```text
@@ -270,7 +272,7 @@ Galaxy One validation used a FYSETC Spider MCU and its FAN2 output (PB2) running
 
 Galaxy Spark validation used the Raspberry Pi host temperature (`temperature_host`) to control three grouped controller fan outputs (PB7, PB3 and PF7) on a Leviathan board. The former 50% PWM power cap was raised to 100%, which the operator physically confirmed. With a 50–100% normal curve between 30°C and 50°C, the group tracked changes in the Pi temperature and requested about 63–67% PWM at 35–37°C.
 
-Mainsail's Miscellaneous panel was visually verified on the Galaxy One and Galaxy Spark, with displayed speeds matching the respective Hyper-Chill status values. Moonraker Update Manager registration and updates were verified using the live printer APIs. Fan PWM telemetry and operator observations establish the tested behavior; measured fan RPM and long-duration cooling performance depend on the hardware and remain unmeasured on these printers.
+Mainsail's Miscellaneous panel was visually verified on the Galaxy One and Galaxy Spark, with displayed speeds matching the respective Hyper-Chill status values. KlipperScreen's installed fan discovery and speed calculations were verified on both printers, and the live Fan panel logs confirmed the Hyper-Chill entries were added after KlipperScreen restarted. Moonraker Update Manager registration and updates were verified using the live printer APIs. Fan PWM telemetry and operator observations establish the tested behavior; measured fan RPM and long-duration cooling performance depend on the hardware and remain unmeasured on these printers.
 
 See the [Klipper configuration reference](https://www.klipper3d.org/Config_Reference.html) for the native PWM, multi-pin and temperature sensor options and the [Moonraker update manager reference](https://moonraker.readthedocs.io/en/stable/configuration/#update_manager) for updater options.
 
