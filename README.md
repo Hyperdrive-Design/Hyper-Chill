@@ -135,6 +135,25 @@ To tune the fan, edit start_temp, full_speed_temp, min_speed and max_speed in yo
 
 ## Update
 
+### Mainsail or Fluidd Update Manager
+
+Add the following section to `moonraker.conf` after installing Hyper-Chill:
+
+```ini
+[update_manager Hyper-Chill]
+type: git_repo
+channel: dev
+path: ~/Hyper-Chill
+origin: https://github.com/Hyperdrive-Design/Hyper-Chill.git
+primary_branch: main
+is_system_service: False
+managed_services: klipper
+```
+
+If you cloned Hyper-Chill into another directory, adjust the path to match its checkout. Restart Moonraker and open the Update Manager. Hyper-Chill will appear as a separate GitHub-managed extension. Refresh updates and select Hyper-Chill when a new version is available. Perform the update while the printer is idle because Moonraker restarts the Klipper service to load the updated extension.
+
+### Manual update
+
 When the printer is idle:
 
 ```bash
