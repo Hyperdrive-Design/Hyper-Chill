@@ -49,9 +49,23 @@ class HyperChill:
         self.last_sample = None
         self.ready = False
         self.watchdog = self.reactor.register_timer(self.check_sensor)
+        self.printer.register_event_handler('klippy:connect',
+                                            self.register_fan_status)
         self.printer.register_event_handler('klippy:ready', self.handle_ready)
         self.printer.register_event_handler('klippy:shutdown',
                                             self.handle_shutdown)
+
+    def register_fan_status(self):
+        # Mainsail and Fluidd discover standard controller_fan status objects.
+        # The alias reads the same Fan instance without creating a PWM output.
+        group = '_'.join(self.name.split()[1:])
+        base = 'controller_fan hyper_chill_' + group
+        name = base
+        suffix = 2
+        while self.printer.lookup_object(name, None) is not None:
+            name = '%s_%d' % (base, suffix)
+            suffix += 1
+        self.printer.add_object(name, self.fan)
 
     def speed_for_temperature(self, temperature):
         fraction = (temperature - self.start_temp) / (

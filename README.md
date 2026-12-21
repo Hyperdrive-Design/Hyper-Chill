@@ -114,6 +114,8 @@ Choose a minimum speed that keeps every attached fan spinning reliably. A zero m
 
 ## Monitoring and tuning
 
+Each Hyper-Chill cooling group appears as a read-only fan in the Mainsail Miscellaneous panel. For example, `[hyper_chill electronics]` also exposes `controller_fan hyper_chill_electronics`, which displays the group's current PWM speed as a percentage. The same fan status is available to other Klipper frontends. Every output in a multi-pin group shares its displayed speed, and RPM is reported when a tachometer is configured.
+
 Hyper-Chill registers its temperature sensor with Klipper. The example exposes the object `hyper_chill electronics` with temperature, requested_speed, speed, rpm, start_temp, full_speed_temp, min_speed and max_speed status fields. Moonraker users can query:
 
 ```text

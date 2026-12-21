@@ -23,6 +23,7 @@ class Config:
     def __init__(self, settings):
         self.settings = settings
         self.printer = Mock()
+        self.printer.lookup_object.return_value = None
         self.printer.get_reactor.return_value.monotonic.return_value = 100.
         self.printer.get_reactor.return_value.NEVER = float("inf")
         self.sensor = Mock()
@@ -94,6 +95,24 @@ class HyperChillTests(unittest.TestCase):
         self.assertEqual(controller.get_status(101.)["temperature"], 50.)
         controller.temperature_callback(102., 50.)
         self.assertEqual(fan.set_speed.call_count, 2)
+
+    def test_mainsail_status_uses_same_fan(self):
+        config, controller, fan = self.setup_controller()
+        config.printer.register_event_handler.assert_any_call(
+            'klippy:connect', controller.register_fan_status)
+        controller.register_fan_status()
+        config.printer.add_object.assert_called_once_with(
+            'controller_fan hyper_chill_electronics', fan)
+        fan.set_speed.assert_not_called()
+        self.assertEqual(fan.get_status(101.)['speed'],
+                         controller.get_status(101.)['speed'])
+
+    def test_mainsail_alias_does_not_replace_existing_object(self):
+        config, controller, fan = self.setup_controller()
+        config.printer.lookup_object.side_effect = [Mock(), None]
+        controller.register_fan_status()
+        config.printer.add_object.assert_called_once_with(
+            'controller_fan hyper_chill_electronics_2', fan)
 
     def test_watchdog_uses_latest_sample(self):
         config, controller, _ = self.setup_controller()
