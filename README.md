@@ -167,6 +167,8 @@ Tests cover linear interpolation, speed limits, startup, callbacks, invalid temp
 
 Live Hyper 2.4 validation used an Octopus MCU temperature sensor with six PWM outputs grouped through Klipper multi_pin. At approximately 25°C, temporary test curves produced the expected intermediate output (70–71%) and maximum output (100%). The normal cooling curve was restored and reported its 40% minimum, with the operator observing that the top fans were running. The printer returned to Ready after each configuration restart. PWM telemetry verifies the commanded output; actual RPM remains unmeasured.
 
+A second independent Hyper-Chill group controlled two bottom fans connected to a separate RP2040 Z MCU, using that MCU's internal temperature sensor. The bottom group passed 100% and 40% PWM tests while the top group remained at 40%. With its normal 30–50°C curve restored, the bottom group produced approximately 54–56% PWM as the Z MCU cooled through 35°C. The operator confirmed that both bottom fans were spinning. This validates two simultaneous cooling groups on separate MCUs.
+
 See the [Klipper configuration reference](https://www.klipper3d.org/Config_Reference.html) for the underlying PWM, multi-pin and temperature sensor options.
 
 Licensed under GPL-3.0-only. Developed by Hyperdrive Design.
